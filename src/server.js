@@ -282,7 +282,7 @@ app.post('/login', wrap(async (req, res) => {
     return res.send(V.authPage({ mode: 'login', error: 'Email or password is not right.', email: b.email, next: b.next }));
   }
   auth.setSession(res, user);
-  res.redirect(b.next && b.next.startsWith('/') ? b.next : '/account');
+  res.redirect(safeNext(b.next) || '/account');
 }));
 app.get('/logout', (req, res) => { auth.clearSession(res); res.redirect('/'); });
 
