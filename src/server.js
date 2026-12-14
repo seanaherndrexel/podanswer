@@ -256,7 +256,7 @@ app.post('/signup', wrap(async (req, res) => {
   await q(`UPDATE users SET terms_accepted_at=now(), terms_version=$2, terms_ip=$3 WHERE id=$1`, [user.id, TERMS_VERSION, clientIp(req)]);
   if (b.podcast_name) await billing.ensurePodcastForUser(user, { title: b.podcast_name, feedUrl: b.feed_url, category: 'business' });
   auth.setSession(res, user);
-  res.redirect(b.next && b.next.startsWith('/') ? b.next : '/account');
+  res.redirect(safeNext(b.next) || '/account');
 }));
 app.get('/login', (req, res) => res.send(V.authPage({ mode: 'login', next: req.query.next })));
 // Security audit Dec 2026: no limit on password guesses. 10 tries per 15 minutes per address and per email.
