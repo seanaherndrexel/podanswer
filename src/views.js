@@ -924,7 +924,7 @@ function admin({ leads, podcasts, key }) {
 <section class="section"><div class="wrap">
   <h2>Leads (${leads.length})</h2>
   <table class="table"><thead><tr><th>When</th><th>Name</th><th>Email</th><th>Podcast</th><th>Feed</th><th>Plan</th><th>Message</th></tr></thead><tbody>
-  ${leads.map((l) => `<tr><td>${fmtDate(l.created_at)}</td><td>${esc(l.name)}</td><td><a href="mailto:${esc(l.email)}">${esc(l.email)}</a></td><td>${esc(l.podcast_name)}</td><td>${l.feed_url ? `<a href="${esc(l.feed_url)}">feed</a>` : ''}</td><td>${esc(l.plan)}</td><td>${esc(l.message)}</td></tr>`).join('')}
+  ${leads.map((l) => `<tr><td>${fmtDate(l.created_at)}</td><td>${esc(l.name)}</td><td><a href="mailto:${esc(l.email)}">${esc(l.email)}</a></td><td>${esc(l.podcast_name)}</td><td>${l.feed_url ? `<a href="${safeHref(l.feed_url)}">feed</a>` : ''}</td><td>${esc(l.plan)}</td><td>${esc(l.message)}</td></tr>`).join('')}
   </tbody></table>
   <h2>Podcasts (${podcasts.length})</h2>
   <table class="table"><thead><tr><th>Title</th><th>Category</th><th>Tier</th><th>Articles</th><th>Dashboard</th><th></th></tr></thead><tbody>
