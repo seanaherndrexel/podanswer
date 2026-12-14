@@ -13,6 +13,10 @@ const SITE = {
 const PLATFORM_LABEL = { apple: 'Apple Podcasts', spotify: 'Spotify', youtube: 'YouTube', website: 'Your own site', site: 'Your own site', overcast: 'Overcast', pocketcasts: 'Pocket Casts' };
 
 const md = (s) => marked.parse(String(s || ''), { mangle: false, headerIds: false });
+// Security audit Dec 2026: transcripts and feed links come from the podcast's own feed, which anyone
+// who signs up controls. Raw HTML in a transcript and "javascript:" links ran code on podanswer.com.
+const mdText = (s) => md(String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'));
+const safeHref = (u) => { const v = String(u || '').trim(); return /^https?:\/\//i.test(v) ? esc(v) : '#'; };
 
 // "12:40" or "1:02:30" -> seconds
 function tsToSeconds(t) {
