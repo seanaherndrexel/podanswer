@@ -3,7 +3,14 @@ const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 const { q } = require('./db');
 
-const SECRET = process.env.SESSION_SECRET || process.env.ADMIN_KEY || 'dev-only-insecure-secret';
+// Security audit Dec 2026: this repo is public, so the old last-resort string was readable by anyone
+// and would let them sign a login cookie for any account, admin included. In production the fallback
+// is now derived from DATABASE_URL, which never leaves the server.
+const IS_PROD = process.env.NODE_ENV === 'production' || !!process.env.RENDER;
+const SECRET = process.env.SESSION_SECRET || process.env.ADMIN_KEY
+  || (IS_PROD && process.env.DATABASE_URL
+    ? crypto.createHash('sha256').update('pa_session:' + process.env.DATABASE_URL).digest('hex')
+    : 'dev-only-insecure-secret');
 const COOKIE = 'pa_session';
 const MAX_AGE_DAYS = 30;
 
