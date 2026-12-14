@@ -403,7 +403,7 @@ function episodePage({ p, e, articles }) {
     <h2>What's in this episode</h2>
     <p>${esc(e.summary || '')}</p>
     ${articles.length ? `<h2>Questions it answers</h2><div class="grid-2">${articles.map(articleCard).join('')}</div>` : ''}
-    ${e.transcript ? `<h2>Full transcript</h2><div class="transcript">${md(e.transcript)}</div>` : ''}
+    ${e.transcript ? `<h2>Full transcript</h2><div class="transcript">${mdText(e.transcript)}</div>` : ''}
     ${e.episode_url ? `<p><a class="link" rel="nofollow" href="${esc(e.episode_url)}">Episode page on the show's own site →</a></p>` : ''}
   </div>
   <aside class="article-side"><div class="side-card">
