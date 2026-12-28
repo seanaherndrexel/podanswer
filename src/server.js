@@ -256,17 +256,33 @@ app.post('/signup', wrap(async (req, res) => {
   await q(`UPDATE users SET terms_accepted_at=now(), terms_version=$2, terms_ip=$3 WHERE id=$1`, [user.id, TERMS_VERSION, clientIp(req)]);
   if (b.podcast_name) await billing.ensurePodcastForUser(user, { title: b.podcast_name, feedUrl: b.feed_url, category: 'business' });
   auth.setSession(res, user);
-  res.redirect(b.next && b.next.startsWith('/') ? b.next : '/account');
+  res.redirect(safeNext(b.next) || '/account');
 }));
 app.get('/login', (req, res) => res.send(V.authPage({ mode: 'login', next: req.query.next })));
+// Security audit Dec 2026: no limit on password guesses. 10 tries per 15 minutes per address and per email.
+const loginTries = new Map();
+function tooManyLogins(key) {
+  const now = Date.now();
+  const rec = loginTries.get(key);
+  if (!rec || now > rec.reset) { loginTries.set(key, { n: 1, reset: now + 15 * 60 * 1000 }); return false; }
+  rec.n += 1;
+  if (loginTries.size > 50000) { for (const [k, v] of loginTries) if (now > v.reset) loginTries.delete(k); }
+  return rec.n > 10;
+}
+// Only same-site paths: "//evil.example" also starts with "/" and used to send people off-site after login.
+const safeNext = (n) => (typeof n === 'string' && n.startsWith('/') && !n.startsWith('//') && !n.includes('\\') ? n : null);
 app.post('/login', wrap(async (req, res) => {
   const b = req.body || {};
+  const em = String(b.email || '').trim().toLowerCase();
+  if (tooManyLogins('ip:' + req.ip) || tooManyLogins('em:' + em)) {
+    return res.status(429).send(V.authPage({ mode: 'login', error: 'Too many tries. Please wait 15 minutes and try again.', email: b.email, next: b.next }));
+  }
   const user = await auth.findUserByEmail(b.email);
   if (!user || !(await auth.check(String(b.password || ''), user.password_hash))) {
     return res.send(V.authPage({ mode: 'login', error: 'Email or password is not right.', email: b.email, next: b.next }));
   }
   auth.setSession(res, user);
-  res.redirect(b.next && b.next.startsWith('/') ? b.next : '/account');
+  res.redirect(safeNext(b.next) || '/account');
 }));
 app.get('/logout', (req, res) => { auth.clearSession(res); res.redirect('/'); });
 

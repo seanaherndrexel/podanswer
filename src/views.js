@@ -12,7 +12,18 @@ const SITE = {
 
 const PLATFORM_LABEL = { apple: 'Apple Podcasts', spotify: 'Spotify', youtube: 'YouTube', website: 'Your own site', site: 'Your own site', overcast: 'Overcast', pocketcasts: 'Pocket Casts' };
 
-const md = (s) => marked.parse(String(s || ''), { mangle: false, headerIds: false });
+// Security shift 27 Dec 2026: marked passes "javascript:" link targets straight through, so a
+// markdown link in any rendered text could run code on podanswer.com. Only web, mail, same-site
+// and anchor links survive; anything else becomes "#".
+const safeLinks = (html) => html.replace(/\b(href|src)\s*=\s*"([^"]*)"/gi, (m, attr, v) => {
+  const t = v.replace(/&#x?[0-9a-f]+;?|[\s\u0000-\u001f]/gi, '').toLowerCase();
+  return /^(https?:|mailto:|\/|#|\.|$)/.test(t) || !/^[a-z][a-z0-9+.-]*:/.test(t) ? m : `${attr}="#"`;
+});
+const md = (s) => safeLinks(marked.parse(String(s || ''), { mangle: false, headerIds: false }));
+// Security audit Dec 2026: transcripts and feed links come from the podcast's own feed, which anyone
+// who signs up controls. Raw HTML in a transcript and "javascript:" links ran code on podanswer.com.
+const mdText = (s) => md(String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'));
+const safeHref = (u) => { const v = String(u || '').trim(); return /^https?:\/\//i.test(v) ? esc(v) : '#'; };
 
 // "12:40" or "1:02:30" -> seconds
 function tsToSeconds(t) {
@@ -288,7 +299,7 @@ function articlePage({ a, p, e, related, moreFromShow }) {
   };
   const sections = (b.sections || []).map((s) => `
     <h2>${esc(s.heading)}</h2>
-    ${md(s.body)}
+    ${mdText(s.body)}
     ${quoteBlock(s)}`).join('');
   const faq = (b.faq || []).filter((f) => f.q && f.a);
   const body = `
@@ -399,8 +410,8 @@ function episodePage({ p, e, articles }) {
     <h2>What's in this episode</h2>
     <p>${esc(e.summary || '')}</p>
     ${articles.length ? `<h2>Questions it answers</h2><div class="grid-2">${articles.map(articleCard).join('')}</div>` : ''}
-    ${e.transcript ? `<h2>Full transcript</h2><div class="transcript">${md(e.transcript)}</div>` : ''}
-    ${e.episode_url ? `<p><a class="link" rel="nofollow" href="${esc(e.episode_url)}">Episode page on the show's own site →</a></p>` : ''}
+    ${e.transcript ? `<h2>Full transcript</h2><div class="transcript">${mdText(e.transcript)}</div>` : ''}
+    ${e.episode_url ? `<p><a class="link" rel="nofollow" href="${safeHref(e.episode_url)}">Episode page on the show's own site →</a></p>` : ''}
   </div>
   <aside class="article-side"><div class="side-card">
     <img loading="lazy" decoding="async" src="${esc(p.image_url || '/placeholder.svg')}" alt="" width="110" height="110" onerror="this.src='/placeholder.svg'">
@@ -920,7 +931,7 @@ function admin({ leads, podcasts, key }) {
 <section class="section"><div class="wrap">
   <h2>Leads (${leads.length})</h2>
   <table class="table"><thead><tr><th>When</th><th>Name</th><th>Email</th><th>Podcast</th><th>Feed</th><th>Plan</th><th>Message</th></tr></thead><tbody>
-  ${leads.map((l) => `<tr><td>${fmtDate(l.created_at)}</td><td>${esc(l.name)}</td><td><a href="mailto:${esc(l.email)}">${esc(l.email)}</a></td><td>${esc(l.podcast_name)}</td><td>${l.feed_url ? `<a href="${esc(l.feed_url)}">feed</a>` : ''}</td><td>${esc(l.plan)}</td><td>${esc(l.message)}</td></tr>`).join('')}
+  ${leads.map((l) => `<tr><td>${fmtDate(l.created_at)}</td><td>${esc(l.name)}</td><td><a href="mailto:${esc(l.email)}">${esc(l.email)}</a></td><td>${esc(l.podcast_name)}</td><td>${l.feed_url ? `<a href="${safeHref(l.feed_url)}">feed</a>` : ''}</td><td>${esc(l.plan)}</td><td>${esc(l.message)}</td></tr>`).join('')}
   </tbody></table>
   <h2>Podcasts (${podcasts.length})</h2>
   <table class="table"><thead><tr><th>Title</th><th>Category</th><th>Tier</th><th>Articles</th><th>Dashboard</th><th></th></tr></thead><tbody>
