@@ -12,7 +12,14 @@ const SITE = {
 
 const PLATFORM_LABEL = { apple: 'Apple Podcasts', spotify: 'Spotify', youtube: 'YouTube', website: 'Your own site', site: 'Your own site', overcast: 'Overcast', pocketcasts: 'Pocket Casts' };
 
-const md = (s) => marked.parse(String(s || ''), { mangle: false, headerIds: false });
+// Security shift 27 Dec 2026: marked passes "javascript:" link targets straight through, so a
+// markdown link in any rendered text could run code on podanswer.com. Only web, mail, same-site
+// and anchor links survive; anything else becomes "#".
+const safeLinks = (html) => html.replace(/\b(href|src)\s*=\s*"([^"]*)"/gi, (m, attr, v) => {
+  const t = v.replace(/&#x?[0-9a-f]+;?|[\s\u0000-\u001f]/gi, '').toLowerCase();
+  return /^(https?:|mailto:|\/|#|\.|$)/.test(t) || !/^[a-z][a-z0-9+.-]*:/.test(t) ? m : `${attr}="#"`;
+});
+const md = (s) => safeLinks(marked.parse(String(s || ''), { mangle: false, headerIds: false }));
 // Security audit Dec 2026: transcripts and feed links come from the podcast's own feed, which anyone
 // who signs up controls. Raw HTML in a transcript and "javascript:" links ran code on podanswer.com.
 const mdText = (s) => md(String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'));
@@ -292,7 +299,7 @@ function articlePage({ a, p, e, related, moreFromShow }) {
   };
   const sections = (b.sections || []).map((s) => `
     <h2>${esc(s.heading)}</h2>
-    ${md(s.body)}
+    ${mdText(s.body)}
     ${quoteBlock(s)}`).join('');
   const faq = (b.faq || []).filter((f) => f.q && f.a);
   const body = `
